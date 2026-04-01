@@ -72,10 +72,11 @@ export async function POST(request: NextRequest) {
     authUrl.searchParams.set('state', state);
     authUrl.searchParams.set('code_challenge', codeChallenge);
     authUrl.searchParams.set('code_challenge_method', 'S256');
+    authUrl.searchParams.set('prompt', 'login');
 
-    if (locale) {
-      authUrl.searchParams.set('ui_locales', locale);
-    }
+    //if (locale) {
+    //  authUrl.searchParams.set('ui_locales', locale);
+    //}
 
     return NextResponse.json({
       authorize_url: authUrl.toString(),

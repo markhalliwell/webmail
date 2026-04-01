@@ -340,6 +340,11 @@ function performFullLogout(set: (state: Partial<AuthState>) => void): void {
 
   clearAllStores();
 
+  // Signal to the login page that the user explicitly logged out, so
+  // auto-SSO does not silently re-authenticate against an IdP that lacks
+  // end_session_endpoint support (e.g. Kanidm).
+  try { sessionStorage.setItem('bulwark_logged_out', '1'); } catch { /* noop */ }
+
   // Remove persisted state AFTER the final set() so the persist middleware
   // doesn't re-write stale values.
   try { localStorage.removeItem('auth-storage'); } catch { /* noop */ }

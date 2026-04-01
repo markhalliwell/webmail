@@ -32,7 +32,7 @@ export function proxy(request: NextRequest) {
 
   // Skip intl middleware for /admin routes — they have their own layout
   const pathname = request.nextUrl.pathname;
-  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/');
+  const isAdminRoute = pathname === '/admin' || pathname.startsWith('/admin/') || pathname.startsWith('/api/auth/');
 
   let intlResponse: ReturnType<typeof intlMiddleware> | null = null;
   if (!isAdminRoute) {

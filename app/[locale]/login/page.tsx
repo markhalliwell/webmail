@@ -233,6 +233,12 @@ export default function LoginPage() {
     if (ssoError || isAddAccountMode || isAuthenticated) return;
     if (autoSsoTriggered.current) return;
 
+    // Skip auto-SSO when the user just logged out — prevents silent
+    // re-authentication against IdPs without end_session_endpoint (e.g. Kanidm).
+    try {
+      if (sessionStorage.getItem("bulwark_logged_out")) return;
+    } catch { /* ignore */ }
+
     // Guard against redirect loops
     try {
       if (sessionStorage.getItem("sso_attempted")) return;
@@ -368,6 +374,8 @@ export default function LoginPage() {
 
   const handleOAuthLogin = async () => {
     if (!oauthMetadata || !oauthClientId) return;
+    // User explicitly clicked login — clear the post-logout auto-SSO guard
+    try { sessionStorage.removeItem('bulwark_logged_out'); } catch { /* ignore */ }
     setOauthLoading(true);
 
     const verifier = generateCodeVerifier();

@@ -9,6 +9,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { IdentityForm } from './identity-form';
 import { useIdentityStore } from '@/stores/identity-store';
 import { useAuthStore } from '@/stores/auth-store';
+import { getActiveAccountSlotHeaders } from '@/lib/auth/active-account-slot';
 
 function useSyncIdentities() {
   const syncIdentities = useAuthStore((state) => state.syncIdentities);
@@ -134,8 +135,54 @@ export function IdentityManagerModal({ isOpen, onClose }: IdentityManagerModalPr
       setIsCreating(false);
       toast.success(tNotif('identity_created'));
     } catch (error) {
-      const message = error instanceof Error ? error.message : t('validation_errors.unknown_error');
-      toast.error(tNotif('identity_create_failed', { error: message }));
+      const message = error instanceof Error ? error.message : '';
+
+      // If Stalwart says the email isn't configured, auto-add it as an alias and retry
+      if (message.toLowerCase().includes('not configured for this account')) {
+        try {
+          const aliasResponse = await fetch('/api/account/stalwart/principal', {
+            method: 'PATCH',
+            headers: {
+              'Content-Type': 'application/json',
+              ...getActiveAccountSlotHeaders(),
+            },
+            body: JSON.stringify([
+              { action: 'addItem', field: 'emails', value: data.email },
+            ]),
+          });
+
+          if (!aliasResponse.ok) {
+            const aliasData = await aliasResponse.json().catch(() => ({}));
+            const aliasError = aliasData.error || aliasData.detail || aliasData.details
+              || `Failed to add ${data.email} as an alias (${aliasResponse.status})`;
+            toast.error(tNotif('identity_create_failed', { error: aliasError }));
+            throw new Error(aliasError);
+          }
+
+          // Retry identity creation now that the alias exists
+          await client.createIdentity(
+            data.name,
+            data.email,
+            data.replyTo,
+            data.bcc,
+            data.textSignature,
+            data.htmlSignature
+          );
+
+          await refreshIdentities();
+          setIsCreating(false);
+          toast.success(tNotif('identity_created'));
+          return;
+        } catch (retryError) {
+          if (retryError !== error) {
+            const retryMessage = retryError instanceof Error ? retryError.message : t('validation_errors.unknown_error');
+            toast.error(tNotif('identity_create_failed', { error: retryMessage }));
+            throw retryError;
+          }
+        }
+      }
+
+      toast.error(tNotif('identity_create_failed', { error: message || t('validation_errors.unknown_error') }));
       throw error;
     }
   }, [client, refreshIdentities, t, tNotif]);

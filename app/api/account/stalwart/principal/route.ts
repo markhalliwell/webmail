@@ -39,6 +39,11 @@ export async function GET(request: NextRequest) {
  * PATCH /api/account/stalwart/principal
  * Proxy to Stalwart PATCH /api/principal/{username}
  * Body: PrincipalUpdateAction[] (array of {action, field, value})
+ *
+ * Uses STALWART_ADMIN_TOKEN for authentication when available, since the
+ * Stalwart management API requires admin privileges for principal mutations
+ * (e.g. adding email aliases). Falls back to the user's own auth header if
+ * no admin token is configured.
  */
 export async function PATCH(request: NextRequest) {
   try {
@@ -57,10 +62,13 @@ export async function PATCH(request: NextRequest) {
       }
     }
 
+    const adminToken = process.env.STALWART_ADMIN_TOKEN;
+    const authHeader = adminToken ? `Bearer ${adminToken}` : creds.authHeader;
+
     const response = await fetch(`${creds.apiUrl}/api/principal/${encodeURIComponent(creds.username)}`, {
       method: 'PATCH',
       headers: {
-        'Authorization': creds.authHeader,
+        'Authorization': authHeader,
         'Content-Type': 'application/json',
       },
       body: JSON.stringify(body),
